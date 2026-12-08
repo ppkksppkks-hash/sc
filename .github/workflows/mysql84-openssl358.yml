@@ -1,0 +1,53 @@
+name: MySQL 8.4.0 static validation (OpenSSL 3.5.8)
+on:
+  push:
+    branches: ['validation/mysql84-openssl358-20261208']
+    paths: ['.github/workflows/mysql84-openssl358.yml', 'mysql84-validation/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-22.04]
+        cfg: [Release, Debug]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test exact versions
+        shell: pwsh
+        env:
+          CFG: ${{ matrix.cfg }}
+        run: ./mysql84-validation/build-and-test.ps1
+      - name: Upload diagnostics and SDK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mysql84-${{ matrix.os }}-${{ matrix.cfg }}
+          path: |
+            out/source-sha256.txt
+            out/openssl-static-dependencies.txt
+            out/openssl-shared-dependencies.txt
+            out/final-dependencies.txt
+            out/mysql-build/CMakeCache.txt
+            out/mysql-build/CMakeFiles/CMakeConfigureLog.yaml
+            out/connector-build/CMakeCache.txt
+            out/connector-build/CMakeFiles/CMakeConfigureLog.yaml
+            out/sdk
+            out/ssl
+            out/PASS.txt
+            out/server.stdout
+            out/server.stderr
+          if-no-files-found: warn
+      - name: Upload original source archives
+        if: always() && matrix.os == 'ubuntu-22.04' && matrix.cfg == 'Release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mysql84-original-source-archives
+          path: archives/*.tar.gz
+          compression-level: 0
